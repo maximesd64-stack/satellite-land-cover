@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "landcover"
+version = "0.1.0"
+description = "Land cover classification of Sentinel-2 satellite images (EuroSAT) by fine-tuning a pretrained ResNet18, with Grad-CAM explanations and a web demo."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "maximesd64-stack" }]
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "python-multipart>=0.0.9",
+    "torch>=2.2",
+    "torchvision>=0.17",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.27", "pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+landcover = "landcover.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/landcover"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Occupation du sol par image satellite</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; color: #1b2130; }
+  .drop { display: block; margin: 16px 0; border: 2px dashed #b8c1d1; border-radius: 12px; padding: 28px; text-align: center; cursor: pointer; }
+  .drop.over { border-color: #3157d5; background: #f1f4fd; }
+  .result { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 20px; }
+  .result img { width: 100%; image-rendering: pixelated; border-radius: 8px; }
+  .bar { height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden; margin: 4px 0 10px; }
+  .bar div { height: 100%; background: #3157d5; }
+  .muted { color: #667085; font-size: .9rem; }
+  .error { color: #c92a2a; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Occupation du sol par image satellite</h1>
+<p class="muted">Dépose une image Sentinel-2 (vue du dessus). Le modèle prédit le type de sol
+et la carte Grad-CAM montre les zones qui ont compté (rouge = important).</p>
+
+<label class="drop" id="drop">
+  <input type="file" id="file" accept="image/*" hidden>
+  Clique ou dépose une image ici
+</label>
+<p id="error" class="error" role="alert"></p>
+
+<div class="result" id="result" hidden>
+  <figure><img id="original" alt="Image envoyée"><figcaption class="muted">Image</figcaption></figure>
+  <figure><img id="cam" alt="Carte Grad-CAM"><figcaption class="muted">Grad-CAM</figcaption></figure>
+  <div id="predictions"></div>
+</div>
+
+<script>
+const drop = document.getElementById("drop");
+const input = document.getElementById("file");
+const errorBox = document.getElementById("error");
+
+async function send(file) {
+  errorBox.textContent = "";
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch("api/predict", { method: "POST", body: form });
+  const body = await response.json();
+  if (!response.ok) { errorBox.textContent = body.detail; return; }
+  document.getElementById("original").src = URL.createObjectURL(file);
+  document.getElementById("cam").src = "data:image/png;base64," + body.gradcam_png;
+  const list = document.getElementById("predictions");
+  list.replaceChildren(...body.predictions.map((p) => {
+    const row = document.createElement("div");
+    const label = document.createElement("strong");
+    label.textContent = `${p.label_fr} — ${(p.probability * 100).toFixed(1)} %`;
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("div");
+    fill.style.width = `${p.probability * 100}%`;
+    bar.append(fill);
+    row.append(label, bar);
+    return row;
+  }));
+  document.getElementById("result").hidden = false;
+}
+
+input.addEventListener("change", () => input.files[0] && send(input.files[0]));
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]);
+});
+</script>
+</body>
+</html>
